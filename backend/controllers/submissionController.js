@@ -1,43 +1,100 @@
 const Submission = require("../models/submission");
 const Violation = require("../models/violation");
 const Quiz = require("../models/quiz");
+const { checkAnswersWithAI } = require("../services/aiService");
 
 exports.submitQuiz = async (req, res) => {
   try {
-    const { quizId, answers, tabSwitchCount, autoSubmitted } = req.body;
+    const { quizId, answers, tabSwitchCount, autoSubmitted, useAIChecking } =
+      req.body;
 
     const quiz = await Quiz.findById(quizId);
     if (!quiz) {
       return res.status(404).json({ message: "Quiz not found" });
     }
 
-    // Calculate score
     let score = 0;
-    answers.forEach((answer) => {
+    let detailedFeedback = [];
+    let aiAnalysis = null;
+
+    // Standard answer checking
+    const answerResults = answers.map((answer) => {
       const question = quiz.questions.id(answer.questionId);
-      if (question && question.correctAnswer === answer.selectedOption) {
-        score += question.marks;
+      if (!question) return null;
+
+      const isCorrect = question.correctAnswer === answer.selectedOption;
+      if (isCorrect) {
+        score += question.marks || 1;
       }
+
+      return {
+        questionId: answer.questionId,
+        selectedOption: answer.selectedOption,
+        correctOption: question.correctAnswer,
+        isCorrect,
+        marks: question.marks || 1,
+        earnedMarks: isCorrect ? question.marks || 1 : 0,
+      };
     });
 
     const percentage = (score / quiz.totalMarks) * 100;
 
+    // Use AI for detailed feedback (optional, can be toggled)
+    if (useAIChecking) {
+      try {
+        const studentAnswersArray = answers.map((a) => a.selectedOption);
+        aiAnalysis = await checkAnswersWithAI(
+          quiz.questions,
+          studentAnswersArray
+        );
+        detailedFeedback = aiAnalysis.detailedFeedback;
+      } catch (aiError) {
+        console.error("AI checking failed:", aiError);
+        // Continue without AI feedback
+      }
+    }
+
     const submission = await Submission.create({
       quizId,
       studentId: req.user._id,
-      answers,
+      answers: answerResults.filter((a) => a !== null),
       score,
       totalMarks: quiz.totalMarks,
       percentage,
       tabSwitchCount,
       autoSubmitted,
+      detailedFeedback,
+      aiAnalysis,
     });
 
-    res.status(201).json(submission);
+    res.status(201).json({
+      submission,
+      message: "Quiz submitted successfully",
+      score,
+      totalMarks: quiz.totalMarks,
+      percentage: percentage.toFixed(2),
+      grade: aiAnalysis?.grade || getGrade(percentage),
+    });
   } catch (error) {
+    console.error("Submission error:", error);
     res.status(500).json({ message: error.message });
   }
 };
+
+// Helper function for grade calculation
+function getGrade(percentage) {
+  if (percentage >= 90) return "A+";
+  if (percentage >= 85) return "A";
+  if (percentage >= 80) return "A-";
+  if (percentage >= 75) return "B+";
+  if (percentage >= 70) return "B";
+  if (percentage >= 65) return "B-";
+  if (percentage >= 60) return "C+";
+  if (percentage >= 55) return "C";
+  if (percentage >= 50) return "C-";
+  if (percentage >= 45) return "D";
+  return "F";
+}
 
 exports.logViolation = async (req, res) => {
   try {

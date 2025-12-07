@@ -2,8 +2,20 @@ import { useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { GraduationCap, Mail, Lock, Building2, BookOpen } from "lucide-react";
 import { useToast } from "../hooks/use-toast";
 
@@ -62,7 +74,9 @@ export function TeacherSignup({ onClose }) {
               id="name"
               placeholder="Dr. John Smith"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
               required
             />
           </div>
@@ -77,7 +91,9 @@ export function TeacherSignup({ onClose }) {
               type="email"
               placeholder="john.smith@university.edu"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, email: e.target.value })
+              }
               required
             />
           </div>
@@ -91,7 +107,9 @@ export function TeacherSignup({ onClose }) {
               id="university"
               placeholder="University of Science"
               value={formData.university}
-              onChange={(e) => setFormData({ ...formData, university: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, university: e.target.value })
+              }
               required
             />
           </div>
@@ -103,7 +121,9 @@ export function TeacherSignup({ onClose }) {
             </Label>
             <Select
               value={formData.education}
-              onValueChange={(value) => setFormData({ ...formData, education: value })}
+              onValueChange={(value) =>
+                setFormData({ ...formData, education: value })
+              }
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select your education level" />
@@ -127,7 +147,9 @@ export function TeacherSignup({ onClose }) {
               type="password"
               placeholder="••••••••"
               value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, password: e.target.value })
+              }
               required
               minLength={8}
             />
@@ -141,7 +163,9 @@ export function TeacherSignup({ onClose }) {
               type="password"
               placeholder="••••••••"
               value={formData.confirmPassword}
-              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, confirmPassword: e.target.value })
+              }
               required
               minLength={8}
             />

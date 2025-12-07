@@ -1,22 +1,45 @@
-"use client"
-import { useState } from "react";
-import { ArrowLeft, Clock, CheckCircle2, AlertCircle, PlayCircle } from "lucide-react";
+"use client";
+import { useState, useEffect } from "react";
+import {
+  ArrowLeft,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  PlayCircle,
+  Plus,
+  Loader,
+  Copy,
+  Check,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
+import {
+  useGetClassesQuery,
+  useJoinClassMutation,
+} from "@/lib/features/api/classApiSlice";
+import { useGetQuizzesQuery } from "@/lib/features/api/quizApiSlice";
+import { toast } from "react-toastify";
 
-// --- MOCK UI COMPONENTS (Matches screenshots) ---
+// --- UI COMPONENTS ---
 
-const Button = ({ className = "", variant = "primary", size = "default", children, ...props }) => {
-  const base = "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus-visible:outline-none disabled:opacity-50 disabled:pointer-events-none";
-  
+const Button = ({
+  className = "",
+  variant = "primary",
+  size = "default",
+  children,
+  disabled = false,
+  ...props
+}) => {
+  const base =
+    "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus-visible:outline-none disabled:opacity-50 disabled:pointer-events-none";
+
   const variants = {
-    primary: "bg-orange-500 text-white hover:bg-orange-600 shadow-sm", // Join Button
-    success: "bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm", // Start Now
-    outline: "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700", // View Results
-    ghost: "hover:bg-slate-100 text-slate-600", // Back button
-    disabled: "bg-slate-100 text-slate-500 border border-slate-200", // Available at...
+    primary: "bg-orange-500 text-white hover:bg-orange-600 shadow-sm",
+    success: "bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm",
+    outline:
+      "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700",
+    ghost: "hover:bg-slate-100 text-slate-600",
+    disabled: "bg-slate-100 text-slate-500 border border-slate-200",
   };
-
- 
 
   const sizes = {
     default: "h-11 px-6 text-sm",
@@ -25,8 +48,11 @@ const Button = ({ className = "", variant = "primary", size = "default", childre
   };
 
   return (
-    <button 
-      className={`${base} ${variants[variant] || variants.primary} ${sizes[size] || sizes.default} ${className}`}
+    <button
+      className={`${base} ${variants[variant] || variants.primary} ${
+        sizes[size] || sizes.default
+      } ${className}`}
+      disabled={disabled}
       {...props}
     >
       {children}
@@ -36,7 +62,7 @@ const Button = ({ className = "", variant = "primary", size = "default", childre
 
 const Input = ({ className = "", ...props }) => (
   <div className="relative w-full">
-    <input 
+    <input
       className={`flex h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/20 focus-visible:border-orange-500 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 ${className}`}
       {...props}
     />
@@ -44,20 +70,27 @@ const Input = ({ className = "", ...props }) => (
 );
 
 const Card = ({ className = "", children, ...props }) => (
-  <div className={`bg-white rounded-xl border border-slate-100 shadow-sm ${className}`} {...props}>
+  <div
+    className={`bg-white rounded-xl border border-slate-100 shadow-sm ${className}`}
+    {...props}
+  >
     {children}
   </div>
 );
 
-const Badge = ({ variant = "default", children, className="" }) => {
+const Badge = ({ variant = "default", children, className = "" }) => {
   const variants = {
-    warning: "bg-amber-50 text-amber-600 border-amber-100", // Coming Soon
-    success: "bg-emerald-50 text-emerald-600 border-emerald-100", // Active
-    info: "bg-cyan-50 text-cyan-600 border-cyan-100", // Classroom ID / Completed
+    warning: "bg-amber-50 text-amber-600 border-amber-100",
+    success: "bg-emerald-50 text-emerald-600 border-emerald-100",
+    info: "bg-cyan-50 text-cyan-600 border-cyan-100",
   };
-  
+
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border ${variants[variant] || variants.info} ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border ${
+        variants[variant] || variants.info
+      } ${className}`}
+    >
       {children}
     </span>
   );
@@ -65,229 +98,267 @@ const Badge = ({ variant = "default", children, className="" }) => {
 
 // --- MAIN COMPONENT ---
 
-const StudentDashboard = ({ onBack }) => {
-  const [classroomId, setClassroomId] = useState("");
-  const [joinedClassrooms, setJoinedClassrooms] = useState([
-    { id: "CLS001", name: "Mathematics - Grade 10", teacher: "Dr. Sarah Johnson" },
-    { id: "CLS002", name: "Physics - Advanced", teacher: "Prof. Michael Chen" },
-  ]);
-  const [selectedQuiz, setSelectedQuiz] = useState(null);
+const StudentDashboard = () => {
+  const router = useRouter();
+  const [classCode, setClassCode] = useState("");
+  const [isJoining, setIsJoining] = useState(false);
+  const [showJoinModal, setShowJoinModal] = useState(false);
 
-  const quizzes = [
-    {
-      id: "Q001",
-      classroomId: "CLS001",
-      title: "Algebra Fundamentals",
-      questions: 15,
-      duration: 30,
-      startTime: "2024-01-20T14:30:00",
-      endTime: "2024-01-20T15:30:00",
-      status: "upcoming",
-    },
-    {
-      id: "Q002",
-      classroomId: "CLS001",
-      title: "Geometry Basics",
-      questions: 20,
-      duration: 45,
-      startTime: "2024-01-18T10:00:00",
-      endTime: "2024-01-18T11:00:00",
-      status: "active",
-    },
-    {
-      id: "Q003",
-      classroomId: "CLS002",
-      title: "Newton's Laws",
-      questions: 12,
-      duration: 25,
-      startTime: "2024-01-15T13:00:00",
-      endTime: "2024-01-15T14:00:00",
-      status: "completed",
-      score: 85,
-    },
-  ];
+  const { data: joinedClasses = [], isLoading: classesLoading } =
+    useGetClassesQuery();
+  const { data: allQuizzes = [], isLoading: quizzesLoading } =
+    useGetQuizzesQuery();
+  const [joinClass] = useJoinClassMutation();
 
-  const handleJoinClassroom = () => {
-    if (classroomId.trim()) {
-      setJoinedClassrooms([...joinedClassrooms, {
-        id: classroomId,
-        name: "New Classroom",
-        teacher: "Teacher Name"
-      }]);
-      setClassroomId("");
+  const handleJoinClass = async () => {
+    if (!classCode.trim()) {
+      toast.error("Please enter a class code");
+      return;
+    }
+
+    setIsJoining(true);
+    try {
+      const result = await joinClass({
+        code: classCode.toUpperCase(),
+      }).unwrap();
+      toast.success("Successfully joined the class!");
+      setClassCode("");
+      setShowJoinModal(false);
+    } catch (error) {
+      const errorMsg = error?.data?.message || "Failed to join class";
+      toast.error(errorMsg);
+    } finally {
+      setIsJoining(false);
     }
   };
 
-    const router=useRouter()
-      const Switchtoquizattempt=()=>{
-        router.push("student/quiz-attempt")
-      }
-
-  // --- Helper to render quiz status and action button ---
-  const renderQuizAction = (quiz) => {
-    if (quiz.status === 'upcoming') {
-      return (
-        <Button variant="disabled" className="w-full md:w-auto cursor-not-allowed opacity-80">
-          Available at {new Date(quiz.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </Button>
-      );
-    }
-    if (quiz.status === 'active') {
-      return (
-        <Button 
-            variant="success" 
-            className="w-full md:w-auto"
-            onClick={Switchtoquizattempt}
-        >
-          Start Now
-        </Button>
-      );
-    }
-    if (quiz.status === 'completed') {
-      return (
-        <Button variant="outline" className="w-full md:w-auto">
-          View Results
-        </Button>
-      );
-    }
+  const getQuizzesByClass = (classId) => {
+    return allQuizzes.filter((quiz) => quiz.classId === classId);
   };
 
-  const renderStatusBadge = (status) => {
-      if (status === 'upcoming') return <Badge variant="warning"><Clock className="w-3 h-3" /> Coming Soon</Badge>;
-      if (status === 'active') return <Badge variant="success"><AlertCircle className="w-3 h-3" /> Active Now</Badge>;
-      if (status === 'completed') return <Badge variant="info"><CheckCircle2 className="w-3 h-3" /> Completed</Badge>;
+  const calculateTimeLeft = (startTime) => {
+    const now = new Date();
+    const start = new Date(startTime);
+    const diff = start - now;
+
+    if (diff <= 0) return null;
+
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+    if (hours >= 24) {
+      const days = Math.floor(hours / 24);
+      return `${days}d ${hours % 24}h left`;
+    }
+    return `${hours}h ${minutes}m left`;
   };
 
-  // Format date string nicely
-  const formatDate = (dateString) => {
-      const date = new Date(dateString);
-      return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  const getQuizStatus = (quiz) => {
+    const now = new Date();
+    const startTime = new Date(quiz.startTime);
+    const endTime = new Date(quiz.endTime);
+
+    if (now < startTime) {
+      const timeLeft = calculateTimeLeft(startTime);
+      return {
+        status: "coming-soon",
+        label: `Coming Soon - ${timeLeft}`,
+        variant: "warning",
+      };
+    }
+    if (now > endTime) {
+      return { status: "completed", label: "Completed", variant: "info" };
+    }
+    return { status: "active", label: "Active Now", variant: "success" };
   };
 
-  if (selectedQuiz) {
-    // Placeholder for quiz attempt view
-    return <div className="p-8">Quiz Interface would go here... <Button onClick={() => setSelectedQuiz(null)}>Back</Button></div>;
-  }
+  const handleStartQuiz = (quizId) => {
+    router.push(`/student/quiz-attempt/${quizId}`);
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 font-sans text-slate-900">
-      
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
       {/* Header */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="container mx-auto px-4 h-16 flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={onBack} className="-ml-2">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 leading-tight">Student Dashboard</h1>
-            <p className="text-xs text-slate-500">View and attempt your quizzes</p>
+        <div className="container mx-auto px-4 md:px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-slate-900">
+                Student Dashboard
+              </h1>
+              <p className="text-sm text-slate-500">View and attempt quizzes</p>
+            </div>
+            <Button
+              onClick={() => setShowJoinModal(true)}
+              className="flex items-center"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Join Class
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 space-y-10 max-w-5xl">
+      <div className="container mx-auto px-4 md:px-6 py-8 space-y-10">
+        {/* Join Class Modal */}
+        {showJoinModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <Card className="w-full max-w-md p-6 mx-4">
+              <h2 className="text-xl font-bold mb-4">Join a Class</h2>
+              <p className="text-sm text-slate-600 mb-4">
+                Enter the class code provided by your teacher
+              </p>
 
-        {/* Join Classroom Section */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-800">Join a Classroom</h2>
-          <Card className="p-6 bg-white">
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Input
-                placeholder="Enter Classroom ID (e.g., CLS001)"
-                value={classroomId}
-                onChange={(e) => setClassroomId(e.target.value)}
-                className="flex-1"
-              />
-              <Button onClick={handleJoinClassroom} className="w-full sm:w-auto min-w-[100px]">
-                Join
-              </Button>
-            </div>
-          </Card>
-        </section>
-
-        {/* My Classrooms Section */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-800">My Classrooms</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            {joinedClassrooms.map((classroom) => (
-              <Card key={classroom.id} className="p-5 flex justify-between items-start hover:shadow-md transition-shadow duration-200 cursor-default bg-white">
+              <div className="space-y-4">
                 <div>
-                  <h3 className="font-semibold text-slate-900 text-base">{classroom.name}</h3>
-                  <p className="text-sm text-slate-500 mt-1">{classroom.teacher}</p>
+                  <label className="text-sm font-medium text-slate-900 block mb-2">
+                    Class Code
+                  </label>
+                  <Input
+                    placeholder="e.g., ABC123"
+                    value={classCode}
+                    onChange={(e) => setClassCode(e.target.value.toUpperCase())}
+                    maxLength="6"
+                    disabled={isJoining}
+                  />
                 </div>
-                <Badge variant="info" className="shrink-0 uppercase tracking-wider text-[10px]">
-                  {classroom.id}
-                </Badge>
-              </Card>
-            ))}
+
+                <div className="flex gap-3">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => setShowJoinModal(false)}
+                    disabled={isJoining}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={handleJoinClass}
+                    disabled={isJoining}
+                  >
+                    {isJoining ? (
+                      <>
+                        <Loader className="h-4 w-4 mr-2 animate-spin" />
+                        Joining...
+                      </>
+                    ) : (
+                      "Join Class"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </Card>
           </div>
-        </section>
+        )}
 
-        {/* Available Quizzes Section */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-800">Available Quizzes</h2>
-          <div className="space-y-4">
-            {quizzes.map((quiz) => {
-              const classroom = joinedClassrooms.find(c => c.id === quiz.classroomId);
-              const isActive = quiz.status === "active";
-              const isCompleted = quiz.status === "completed";
-
+        {classesLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader className="h-8 w-8 text-orange-500 animate-spin mr-3" />
+            <span className="text-slate-600">Loading your classes...</span>
+          </div>
+        ) : joinedClasses.length === 0 ? (
+          <Card className="p-12 text-center">
+            <AlertCircle className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-500 mb-4">No classes joined yet</p>
+            <p className="text-sm text-slate-400 mb-6">
+              Ask your teacher for a class code to get started
+            </p>
+            <Button onClick={() => setShowJoinModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Join a Class
+            </Button>
+          </Card>
+        ) : (
+          <div className="space-y-8">
+            {joinedClasses.map((classroom) => {
+              const classQuizzes = getQuizzesByClass(classroom._id);
               return (
-                <Card 
-                  key={quiz.id} 
-                  className={`p-6 transition-all duration-200 bg-white overflow-hidden relative ${isActive ? 'ring-1 ring-emerald-500/20 shadow-lg shadow-emerald-500/5' : 'hover:shadow-md'}`}
-                >
-                  {/* Green Left Border for Active items (simulated with absolute div) */}
-                  {isActive && (
-                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-500 rounded-l-xl"></div>
-                  )}
-
-                  <div className={`flex flex-col md:flex-row justify-between items-start md:items-center gap-6 ${isActive ? 'pl-2' : ''}`}>
-                    
-                    {/* Left Content */}
-                    <div className="flex-1 space-y-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <h3 className="text-lg font-bold text-slate-900">{quiz.title}</h3>
-                        {renderStatusBadge(quiz.status)}
-                      </div>
-                      
-                      <div className="space-y-1">
-                        <p className="text-sm text-slate-500">{classroom?.name}</p>
-                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-400">
-                           <span className="flex items-center gap-1.5">
-                             {quiz.questions} questions
-                           </span>
-                           <span className="flex items-center gap-1.5">
-                             {quiz.duration} minutes
-                           </span>
-                           <span className="flex items-center gap-1.5">
-                             {formatDate(quiz.startTime)}
-                           </span>
-                        </div>
-                      </div>
-
-                      {/* Score display for completed items */}
-                      {isCompleted && quiz.score !== undefined && (
-                        <div className="mt-2 inline-block">
-                           <span className="text-sm font-semibold text-slate-700">
-                             Your Score: <span className="text-emerald-600">{quiz.score}%</span>
-                           </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Right Action */}
-                    <div className="w-full md:w-auto shrink-0">
-                      {renderQuizAction(quiz)}
-                    </div>
-
+                <div key={classroom._id} className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">
+                      {classroom.name}
+                    </h2>
+                    <p className="text-sm text-slate-500">
+                      Taught by {classroom.teacherId?.name || "Unknown Teacher"}
+                    </p>
                   </div>
-                </Card>
+
+                  {classQuizzes.length === 0 ? (
+                    <Card className="p-8 text-center border-dashed">
+                      <AlertCircle className="h-10 w-10 text-slate-300 mx-auto mb-2" />
+                      <p className="text-slate-500">
+                        No quizzes available in this class yet
+                      </p>
+                    </Card>
+                  ) : (
+                    <div className="grid md:grid-cols-2 gap-6">
+                      {classQuizzes.map((quiz) => {
+                        const quizStatus = getQuizStatus(quiz);
+                        return (
+                          <Card key={quiz._id} className="p-6 flex flex-col">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex-1">
+                                <h3 className="font-bold text-slate-900">
+                                  {quiz.title}
+                                </h3>
+                                <div className="flex items-center gap-2 mt-2 text-xs text-slate-500">
+                                  <Clock className="h-3 w-3" />
+                                  {quiz.duration} mins
+                                </div>
+                              </div>
+                              <Badge variant={quizStatus.variant}>
+                                {quizStatus.label}
+                              </Badge>
+                            </div>
+
+                            {quiz.description && (
+                              <p className="text-sm text-slate-600 mb-4 line-clamp-2">
+                                {quiz.description}
+                              </p>
+                            )}
+
+                            <div className="mt-auto pt-4 border-t border-slate-200">
+                              {quizStatus.status === "coming-soon" && (
+                                <Button
+                                  variant="disabled"
+                                  className="w-full"
+                                  disabled
+                                >
+                                  Available Later
+                                </Button>
+                              )}
+                              {quizStatus.status === "active" && (
+                                <Button
+                                  variant="success"
+                                  className="w-full"
+                                  onClick={() => handleStartQuiz(quiz._id)}
+                                >
+                                  <PlayCircle className="h-4 w-4 mr-2" />
+                                  Start Quiz Now
+                                </Button>
+                              )}
+                              {quizStatus.status === "completed" && (
+                                <Button
+                                  variant="outline"
+                                  className="w-full"
+                                  disabled
+                                >
+                                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                                  Quiz Completed
+                                </Button>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
-        </section>
-
+        )}
       </div>
     </div>
   );
