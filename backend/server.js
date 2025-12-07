@@ -18,10 +18,10 @@ app.use(express.urlencoded({ extended: true }));
 connectDatabase();
 
 // Routes
-// app.use('/api/auth', require('./routes/auth'));
-// app.use('/api/classes', require('./routes/class'));
-// app.use('/api/quiz', require('./routes/quiz'));
-// app.use('/api/submission', require('./routes/submission'));
+app.use("/api/auth", require("./routes/user"));
+app.use("/api/classes", require("./routes/class"));
+app.use("/api/quiz", require("./routes/quiz"));
+app.use("/api/submission", require("./routes/submission"));
 
 // Cron job to auto-submit quizzes at end time
 // cron.schedule('* * * * *', async () => {
@@ -39,5 +39,29 @@ connectDatabase();
 //   }
 // });
 
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error("Server error:", err);
+  res.status(err.status || 500).json({
+    message: err.message || "Internal server error",
+    error: process.env.NODE_ENV === "development" ? err : {},
+  });
+});
+
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = app.listen(PORT, () =>
+  console.log(`Server running on port ${PORT}`)
+);
+
+// Handle unhandled promise rejections
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("Unhandled Rejection at:", promise, "reason:", reason);
+});
+
+// Handle uncaught exceptions
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught Exception:", error);
+  process.exit(1);
+});
+
+module.exports = server;

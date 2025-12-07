@@ -15,7 +15,10 @@ const questionSchema = new mongoose.Schema(
       required: true,
     },
     options: [optionSchema],
-    correctAnswer: Number, // Index of correct option
+    correctAnswer: {
+      type: Number, // Index of correct option
+      required: true,
+    },
     marks: {
       type: Number,
       default: 1,
