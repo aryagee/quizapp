@@ -74,7 +74,17 @@ const quizSchema = new mongoose.Schema({
 
 // Calculate total marks
 quizSchema.pre("save", function (next) {
-  this.totalMarks = this.questions.reduce((sum, q) => sum + q.marks, 0);
+  const calculatedTotal = this.questions.reduce((sum, q) => {
+    const marks = q.marks && q.marks > 0 ? q.marks : 1;
+    console.log(
+      `  Pre-save: Q marks = ${marks}, running total = ${sum + marks}`
+    );
+    return sum + marks;
+  }, 0);
+  console.log(
+    `Pre-save hook: Setting totalMarks = ${calculatedTotal} (from ${this.questions.length} questions)`
+  );
+  this.totalMarks = calculatedTotal;
   next();
 });
 
