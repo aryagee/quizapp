@@ -38,14 +38,18 @@ exports.submitQuiz = async (req, res) => {
     console.log("Total Questions:", quiz.questions.length);
     console.log("Answers Received:", answers.length);
 
-    // Log each question's marks
+    // Log each question's marks and full structure
     quiz.questions.forEach((q, idx) => {
       console.log(
-        `Q${idx + 1}: marks=${q.marks}, correctAnswer=${q.correctAnswer}`
+        `Q${idx + 1}: marks=${q.marks}, correctAnswer=${
+          q.correctAnswer
+        }, questionText="${q.questionText?.substring(0, 50)}..."`
       );
+      console.log(`  Full question object:`, JSON.stringify(q, null, 2));
     });
 
     // Standard answer checking - Fixed: correctly map answers to questions
+    // IMPORTANT: Award marks to ALL students (including violators) based on correct answers
     const answerResults = answers.map((answer) => {
       const question = quiz.questions.id(answer.questionId);
       if (!question) {
@@ -53,19 +57,26 @@ exports.submitQuiz = async (req, res) => {
         return null;
       }
 
+      // Ensure marks is always a number (default to 1 if missing)
+      const questionMarks =
+        question.marks && question.marks > 0 ? question.marks : 1;
+
       // Compare the selected option index with the correct answer index
       const isCorrect =
         parseInt(question.correctAnswer) === parseInt(answer.selectedOption);
 
       console.log(
-        `Answer for Q${answer.questionId}: selected=${answer.selectedOption}, correct=${question.correctAnswer}, isCorrect=${isCorrect}, marks=${question.marks}`
+        `Answer for Q${answer.questionId}: selected=${answer.selectedOption}, correct=${question.correctAnswer}, isCorrect=${isCorrect}, marks=${questionMarks}`
       );
 
+      // Award marks if answer is correct (applies to ALL students, violators included)
       if (isCorrect) {
-        score += question.marks || 1;
+        score += questionMarks;
         console.log(
-          `  → Awarded ${question.marks} marks. Total score now: ${score}`
+          `  ✓ CORRECT: Awarded ${questionMarks} marks. Total score now: ${score}`
         );
+      } else {
+        console.log(`  ✗ WRONG: No marks awarded. Total score still: ${score}`);
       }
 
       return {
@@ -73,8 +84,8 @@ exports.submitQuiz = async (req, res) => {
         selectedOption: answer.selectedOption,
         correctOption: question.correctAnswer,
         isCorrect,
-        marks: question.marks || 1,
-        earnedMarks: isCorrect ? question.marks || 1 : 0,
+        marks: questionMarks,
+        earnedMarks: isCorrect ? questionMarks : 0,
       };
     });
 
@@ -87,7 +98,7 @@ exports.submitQuiz = async (req, res) => {
     const percentage =
       quiz.totalMarks > 0 ? (score / quiz.totalMarks) * 100 : 0;
 
-    // Use AI for detailed feedback (optional, can be toggled)
+    // Use AI for detailed feedback ONLY (not for scoring)
     if (useAIChecking) {
       try {
         const studentAnswersArray = answers.map((a) => a.selectedOption);
@@ -96,6 +107,10 @@ exports.submitQuiz = async (req, res) => {
           studentAnswersArray
         );
         detailedFeedback = aiAnalysis.detailedFeedback;
+        console.log("AI Analysis - Earned Marks:", aiAnalysis.earnedMarks);
+        console.log("Manual Calculation - Earned Marks:", score);
+        // NOTE: We use the manual score calculation, not AI's score
+        // because our manual calculation is more reliable
       } catch (aiError) {
         console.error("AI checking failed:", aiError);
         // Continue without AI feedback
@@ -106,7 +121,7 @@ exports.submitQuiz = async (req, res) => {
       quizId,
       studentId: req.user._id,
       answers: answerResults.filter((a) => a !== null),
-      score,
+      score, // Use manually calculated score (most accurate)
       totalMarks: quiz.totalMarks,
       percentage,
       tabSwitchCount,
@@ -121,7 +136,7 @@ exports.submitQuiz = async (req, res) => {
       score,
       totalMarks: quiz.totalMarks,
       percentage: percentage.toFixed(2),
-      grade: aiAnalysis?.grade || getGrade(percentage),
+      grade: getGrade(percentage), // Use grade from manual calculation
     });
   } catch (error) {
     console.error("Submission error:", error);
@@ -256,7 +271,8 @@ exports.generateAndSendPDF = async (req, res) => {
       submission.studentId,
       quiz,
       pdfBuffer,
-      violations
+      violations,
+      submission
     );
 
     res.json({
@@ -324,7 +340,7 @@ async function generateSubmissionPDF(submission, quiz, violations) {
       // Violation Info
       if (violations.length > 0 || submission.tabSwitchCount > 0) {
         doc.fontSize(12).font("Helvetica-Bold").text("⚠️ VIOLATIONS DETECTED", {
-          color: "red",
+          color: "#d32f2f",
         });
         doc.fontSize(10).font("Helvetica");
 
@@ -333,23 +349,41 @@ async function generateSubmissionPDF(submission, quiz, violations) {
 
         // Show tab switch count from submission document (primary source)
         if (submission.tabSwitchCount > 0) {
-          doc.text(`Tab Switches: ${submission.tabSwitchCount}`, {
+          doc.text(`❌ Tab Switches: ${submission.tabSwitchCount}`, {
             color: "#d32f2f",
             underline: true,
           });
         }
 
         if (copyAttempts.length > 0) {
-          doc.text(`Copy/Paste Attempts: ${copyAttempts.length}`, {
+          doc.text(`❌ Copy/Paste Attempts: ${copyAttempts.length}`, {
             color: "#d32f2f",
           });
         }
 
         if (submission.autoSubmitted) {
-          doc.text("⚠️ Quiz was AUTO-SUBMITTED due to violation", {
+          doc.text("❌ Quiz was AUTO-SUBMITTED due to violation", {
             color: "#d32f2f",
           });
         }
+
+        // IMPORTANT: Show that marks were still awarded
+        doc.moveDown(0.5);
+        doc
+          .fontSize(10)
+          .font("Helvetica-Bold")
+          .text("✓ MARKS AWARDED: Student received marks for correct answers", {
+            color: "#2e7d32",
+          });
+        doc
+          .fontSize(9)
+          .font("Helvetica")
+          .text(
+            `Even with violation(s), the student earned ${submission.score}/${
+              submission.totalMarks
+            } marks (${submission.percentage.toFixed(2)}%)`,
+            { color: "#2e7d32" }
+          );
         doc.moveDown();
       }
 
@@ -392,7 +426,14 @@ async function generateSubmissionPDF(submission, quiz, violations) {
 }
 
 // Helper function to send PDF to teacher via email
-async function sendPDFToTeacher(teacher, student, quiz, pdfBuffer, violations) {
+async function sendPDFToTeacher(
+  teacher,
+  student,
+  quiz,
+  pdfBuffer,
+  violations,
+  submission
+) {
   // Check if email service is configured
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
     console.warn("Email service not configured. Skipping email notification.");
@@ -433,17 +474,31 @@ async function sendPDFToTeacher(teacher, student, quiz, pdfBuffer, violations) {
         <h3>Quiz Details:</h3>
         <ul>
           <li><strong>Title:</strong> ${quiz.title}</li>
-          <li><strong>Score:</strong> 0 (Submitted due to violation)</li>
+          <li><strong>Score:</strong> ${submission.score}/${
+        submission.totalMarks
+      } (${submission.percentage.toFixed(2)}%)</li>
+          <li><strong>Status:</strong> ${
+            submission.autoSubmitted
+              ? "🚨 AUTO-SUBMITTED (Tab Switch Violation)"
+              : "✓ Normal Submission"
+          }</li>
         </ul>
         
         <h3>Violations Detected:</h3>
         <ul>
-          <li><strong>Tab Switches:</strong> ${tabSwitches}</li>
+          <li><strong>Tab Switches:</strong> ${submission.tabSwitchCount}</li>
           <li><strong>Copy/Paste Attempts:</strong> ${copyAttempts}</li>
-          <li><strong>Total Violations:</strong> ${violationCount}</li>
+          <li><strong>Total Violation Records:</strong> ${violationCount}</li>
         </ul>
         
-        <p><strong>⚠️ NOTE:</strong> This submission was automatically submitted due to policy violation (tab switch detected).</p>
+        <p><strong>⚠️ IMPORTANT NOTE:</strong></p>
+        <ul>
+          <li>✓ Student received marks for correct answers: ${
+            submission.score
+          }/${submission.totalMarks}</li>
+          <li>🚨 Quiz was auto-submitted due to tab switch violation</li>
+          <li>📋 Please review the submission details in attached PDF</li>
+        </ul>
         
         <p>Please see the attached PDF for detailed submission report.</p>
       `,

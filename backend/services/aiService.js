@@ -151,29 +151,54 @@ exports.checkAnswersWithAI = async (questions, studentAnswers) => {
     let earnedMarks = 0;
     const detailedFeedback = [];
 
+    console.log("=== AI ANSWER CHECKING ===");
+    console.log("Total Questions:", questions.length);
+    console.log("Student Answers:", studentAnswers);
+
     questions.forEach((question, index) => {
       const studentAnswer = studentAnswers[index];
-      const correctOption = question.options.findIndex((opt) => opt.isCorrect);
-      const isCorrect = studentAnswer === correctOption;
+      // FIX: Use correctAnswer index, not isCorrect field
+      // The correct answer is stored as an index number in question.correctAnswer
+      const correctAnswerIndex = question.correctAnswer;
+      const isCorrect = studentAnswer === correctAnswerIndex;
 
-      totalMarks += question.marks || 1;
+      // Use question marks if available, default to 1
+      const questionMarks =
+        question.marks && question.marks > 0 ? question.marks : 1;
+
+      totalMarks += questionMarks;
       if (isCorrect) {
         correctCount++;
-        earnedMarks += question.marks || 1;
+        earnedMarks += questionMarks;
+        console.log(
+          `Q${index + 1}: ✓ CORRECT - Awarded ${questionMarks} marks`
+        );
+      } else {
+        console.log(
+          `Q${
+            index + 1
+          }: ✗ WRONG - No marks awarded (marks per Q: ${questionMarks})`
+        );
       }
 
       detailedFeedback.push({
         questionNumber: index + 1,
         question: question.questionText,
         studentAnswer: question.options[studentAnswer]?.text || "Not answered",
-        correctAnswer: question.options[correctOption]?.text,
+        correctAnswer: question.options[correctAnswerIndex]?.text,
         isCorrect,
-        marks: question.marks || 1,
-        earnedMarks: isCorrect ? question.marks || 1 : 0,
+        marks: questionMarks,
+        earnedMarks: isCorrect ? questionMarks : 0,
       });
     });
 
     const percentage = (earnedMarks / totalMarks) * 100;
+
+    console.log("=== AI CHECKING RESULT ===");
+    console.log("Total Marks:", totalMarks);
+    console.log("Earned Marks:", earnedMarks);
+    console.log("Percentage:", percentage.toFixed(2) + "%");
+    console.log("=========================");
 
     return {
       totalQuestions: questions.length,

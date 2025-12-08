@@ -325,6 +325,15 @@ exports.createQuiz = async (req, res) => {
 
     console.log(`Creating quiz: "${title}" with ${questions.length} questions`);
 
+    // Log each question structure to verify marks are included
+    questions.forEach((q, idx) => {
+      console.log(
+        `Q${idx + 1}: marks=${q.marks}, correctAnswer=${
+          q.correctAnswer
+        }, options=${q.options.length}`
+      );
+    });
+
     const quiz = await Quiz.create({
       title,
       description,
@@ -338,6 +347,18 @@ exports.createQuiz = async (req, res) => {
     });
 
     console.log(`✓ Quiz created successfully with ID: ${quiz._id}`);
+    console.log(
+      `✓ Quiz Total Marks (calculated from questions): ${quiz.totalMarks}`
+    );
+
+    // Log saved questions to verify marks were persisted
+    quiz.questions.forEach((q, idx) => {
+      console.log(
+        `  Saved Q${idx + 1}: marks=${q.marks}, correctAnswer=${
+          q.correctAnswer
+        }`
+      );
+    });
 
     return res.status(201).json({
       success: true,

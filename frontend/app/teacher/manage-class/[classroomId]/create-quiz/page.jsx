@@ -280,7 +280,16 @@ const CreateQuiz = () => {
         endTime: new Date(endDateTime).toISOString(),
       };
 
-      console.log("Creating quiz with payload:", payload);
+      // Log payload to verify marks are included
+      console.log("=== CREATING QUIZ ===");
+      console.log("Payload:", payload);
+      console.log("Questions with marks:");
+      payload.questions.forEach((q, idx) => {
+        console.log(
+          `  Q${idx + 1}: marks=${q.marks}, options=${q.options.length}`
+        );
+      });
+      console.log("====================");
 
       const result = await createQuiz(payload).unwrap();
 
