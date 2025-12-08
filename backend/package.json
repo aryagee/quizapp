@@ -26,7 +26,13 @@
     "nodemailer": "^7.0.10",
     "nodemon": "^3.1.11",
     "officegen": "^0.6.5",
-    "openai": "^6.9.1",
-    "pdf-parse": "^2.4.5"
+    "openai": "^6.9.1"
+  },
+  "dependencies": {
+    "pdf-parse": "^1.1.1",
+    "pdfkit": "^0.15.0",
+    "pptx": "^0.0.0",
+    "unzipper": "^0.12.3",
+    "xml2js": "^0.6.2"
   }
 }

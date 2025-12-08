@@ -57,13 +57,35 @@ export const submissionApiSlice = apiSlice.injectEndpoints({
     // Get submissions for a quiz (teacher)
     getSubmissionsByQuiz: builder.query<Submission[], string>({
       query: (quizId) => `/submission/quiz/${quizId}`,
-      providesTags: (result, error, quizId) => [{ type: "Submission", id: quizId }],
+      providesTags: (result, error, quizId) => [
+        { type: "Submission", id: quizId },
+      ],
     }),
 
     // Get my submissions (student)
     getMySubmissions: builder.query<Submission[], void>({
       query: () => "/submission/my-submissions",
       providesTags: ["Submission"],
+    }),
+
+    // Check if student has already submitted a quiz
+    checkQuizSubmission: builder.query<{ submitted: boolean }, string>({
+      query: (quizId) => `/submission/check/${quizId}`,
+      providesTags: (result, error, quizId) => [
+        { type: "Submission", id: `check-${quizId}` },
+      ],
+    }),
+
+    // Generate PDF and send to teacher
+    generateAndSendPDF: builder.mutation<
+      { success: boolean; message: string; email: string },
+      string
+    >({
+      query: (submissionId) => ({
+        url: `/submission/pdf/${submissionId}`,
+        method: "POST",
+      }),
+      invalidatesTags: ["Submission"],
     }),
   }),
 });
@@ -73,16 +95,6 @@ export const {
   useLogViolationMutation,
   useGetSubmissionsByQuizQuery,
   useGetMySubmissionsQuery,
-} = submissionApiSlice;
-        body: data,
-      }),
-    }),
-  }),
-});
-
-export const {
-  useSubmitQuizMutation,
-  useGetSubmissionQuery,
-  useGetAllSubmissionsQuery,
-  useReportViolationMutation,
+  useCheckQuizSubmissionQuery,
+  useGenerateAndSendPDFMutation,
 } = submissionApiSlice;

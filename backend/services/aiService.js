@@ -107,6 +107,14 @@ Format your response as a JSON array like this:
         throw new Error(`Question ${index + 1} is missing required fields`);
       }
 
+      // Find the correct answer index
+      const correctAnswerIndex = q.options.findIndex((opt) => opt.isCorrect);
+      if (correctAnswerIndex === -1) {
+        throw new Error(
+          `Question ${index + 1} must have exactly 1 correct answer`
+        );
+      }
+
       // Ensure exactly one correct answer
       const correctCount = q.options.filter((opt) => opt.isCorrect).length;
       if (correctCount !== 1) {
@@ -118,6 +126,7 @@ Format your response as a JSON array like this:
       return {
         questionText: q.questionText,
         options: q.options,
+        correctAnswer: correctAnswerIndex,
         marks: q.marks || 1,
       };
     });

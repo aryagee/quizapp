@@ -68,6 +68,15 @@ export const quizApiSlice = apiSlice.injectEndpoints({
       invalidatesTags: ["Quiz"],
     }),
 
+    // Extract content from file for preview
+    extractContent: builder.mutation<any, FormData>({
+      query: (formData) => ({
+        url: "/quiz/extract-content",
+        method: "POST",
+        body: formData,
+      }),
+    }),
+
     // Upload file and generate quiz
     uploadAndGenerateQuiz: builder.mutation<any, FormData>({
       query: (formData) => ({
@@ -106,6 +115,7 @@ export const {
   useGetQuizByIdQuery,
   useGetShuffledQuizQuery,
   useCreateQuizMutation,
+  useExtractContentMutation,
   useUploadAndGenerateQuizMutation,
   useImproveQuizQuestionsMutation,
   useGetAnswerExplanationMutation,

@@ -9,10 +9,13 @@ import {
   Trash2,
   Clock,
   Calendar,
+  X,
+  Eye,
 } from "lucide-react";
 import { useRouter, useParams } from "next/navigation";
 import {
   useCreateQuizMutation,
+  useExtractContentMutation,
   useUploadAndGenerateQuizMutation,
 } from "@/lib/features/api/quizApiSlice";
 import { toast } from "react-toastify";
@@ -98,10 +101,14 @@ const CreateQuiz = () => {
   const classroomId = params?.classroomId;
 
   const [createQuiz, { isLoading: isCreating }] = useCreateQuizMutation();
+  const [extractContent, { isLoading: isExtracting }] =
+    useExtractContentMutation();
   const [uploadAndGenerate, { isLoading: isUploading }] =
     useUploadAndGenerateQuizMutation();
 
   const [step, setStep] = useState("method"); // method, manual, ai-upload
+  const [showContentModal, setShowContentModal] = useState(false);
+  const [extractedData, setExtractedData] = useState(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -137,6 +144,24 @@ const CreateQuiz = () => {
     }
 
     setFile(uploadedFile);
+    // Automatically extract and preview content
+    handlePreviewContent(uploadedFile);
+  };
+
+  const handlePreviewContent = async (uploadedFile) => {
+    const formDataToSend = new FormData();
+    formDataToSend.append("file", uploadedFile);
+
+    try {
+      const result = await extractContent(formDataToSend).unwrap();
+      setExtractedData(result);
+      setShowContentModal(true);
+    } catch (error) {
+      console.error("Content extraction error:", error);
+      toast.error(
+        error?.data?.message || "Failed to extract content from document"
+      );
+    }
   };
 
   const handleGenerateWithAI = async () => {
@@ -151,41 +176,37 @@ const CreateQuiz = () => {
 
     try {
       const result = await uploadAndGenerate(formDataToSend).unwrap();
+
+      // Check if generation was successful
+      if (result.success === false) {
+        toast.error(result.message || "Failed to generate questions");
+        return;
+      }
+
       const generatedQuestions = (result.questions || []).map((q) => ({
         questionText: q.questionText,
         options: q.options || [],
         correctAnswer: q.correctAnswer !== undefined ? q.correctAnswer : 0,
         marks: q.marks || 1,
       }));
+
       setQuestions(generatedQuestions);
       setStep("manual");
       setFile(null);
-      toast.success(
-        `Generated ${generatedQuestions.length} questions successfully!`
-      );
+
+      // Check if mock questions were used as fallback
+      if (result.questions && result.questions.length > 0) {
+        toast.success(
+          `Generated ${generatedQuestions.length} questions successfully!`
+        );
+      }
     } catch (error) {
       console.error("Generation error:", error);
-      toast.error(
+      const errorMessage =
         error?.data?.message ||
-          "Failed to generate questions. Using mock data instead."
-      );
-      const mockQuestions = Array.from({ length: numQuestionsAI }, (_, i) => ({
-        questionText: `Question ${
-          i + 1
-        }: Sample question from uploaded content?`,
-        options: [
-          { text: "Option A", isCorrect: true },
-          { text: "Option B", isCorrect: false },
-          { text: "Option C", isCorrect: false },
-          { text: "Option D", isCorrect: false },
-        ],
-        correctAnswer: 0,
-        marks: 1,
-      }));
-      setQuestions(mockQuestions);
-      setStep("manual");
-      setFile(null);
-      toast.warning("Using sample questions - please customize them");
+        error?.message ||
+        "Failed to generate questions";
+      toast.error(errorMessage);
     }
   };
 
@@ -259,13 +280,21 @@ const CreateQuiz = () => {
         endTime: new Date(endDateTime).toISOString(),
       };
 
-      await createQuiz(payload).unwrap();
+      console.log("Creating quiz with payload:", payload);
+
+      const result = await createQuiz(payload).unwrap();
+
+      console.log("Quiz created successfully:", result);
       toast.success("Quiz created successfully!");
+
       setTimeout(() => {
         router.push(`/teacher/manage-class/${classroomId}`);
       }, 1500);
     } catch (error) {
-      toast.error(error?.data?.message || "Failed to create quiz");
+      console.error("Create quiz error:", error);
+      const errorMessage =
+        error?.data?.message || error?.message || "Failed to create quiz";
+      toast.error(errorMessage);
     }
   };
 
@@ -279,6 +308,64 @@ const CreateQuiz = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      {/* Content Preview Modal */}
+      {showContentModal && extractedData && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-3xl max-h-[80vh] mx-4 flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-6 border-b border-slate-200">
+              <div>
+                <h2 className="text-xl font-bold">Extracted Content Preview</h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  {extractedData.fileName} (
+                  {extractedData.fileType.toUpperCase()})
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowContentModal(false);
+                  setExtractedData(null);
+                }}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Modal Body - Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
+              <div className="bg-white rounded-lg p-4 border border-slate-200">
+                <div className="text-sm text-slate-700 whitespace-pre-wrap font-mono leading-relaxed">
+                  {extractedData.content}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-6 border-t border-slate-200 bg-white flex gap-3 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowContentModal(false);
+                  setExtractedData(null);
+                  setFile(null);
+                }}
+              >
+                Upload Different File
+              </Button>
+              <Button
+                onClick={() => {
+                  setShowContentModal(false);
+                }}
+              >
+                <Eye className="h-4 w-4 mr-2" />
+                Proceed to Generate Questions
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-10">
         <div className="container mx-auto px-4 md:px-6 py-4">
@@ -341,11 +428,20 @@ const CreateQuiz = () => {
                   accept=".pdf,.doc,.docx,.ppt,.pptx"
                   className="hidden"
                   id="fileInput"
+                  disabled={isExtracting}
                 />
                 <Button
                   onClick={() => document.getElementById("fileInput").click()}
+                  disabled={isExtracting}
                 >
-                  Select File
+                  {isExtracting ? (
+                    <>
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                      Extracting Content...
+                    </>
+                  ) : (
+                    "Select File"
+                  )}
                 </Button>
                 {file && (
                   <p className="text-sm text-teal-600 mt-4">✓ {file.name}</p>
@@ -353,17 +449,39 @@ const CreateQuiz = () => {
               </div>
             </Card>
 
-            <Card className="p-6">
-              <Label htmlFor="numQuestions">Number of Questions</Label>
-              <Input
-                id="numQuestions"
-                type="number"
-                min="1"
-                max="50"
-                value={numQuestionsAI}
-                onChange={(e) => setNumQuestionsAI(parseInt(e.target.value))}
-              />
-            </Card>
+            {file && extractedData && (
+              <>
+                <Card className="p-6 border-teal-200 bg-teal-50">
+                  <div className="flex items-start gap-3">
+                    <Eye className="h-5 w-5 text-teal-600 mt-0.5 shrink-0" />
+                    <div>
+                      <h3 className="font-semibold text-teal-900">
+                        Content Preview Ready
+                      </h3>
+                      <p className="text-sm text-teal-700 mt-1">
+                        {extractedData.contentLength} characters extracted.
+                        Click the button below to view the full content and then
+                        generate questions.
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card className="p-6">
+                  <Label htmlFor="numQuestions">Number of Questions</Label>
+                  <Input
+                    id="numQuestions"
+                    type="number"
+                    min="1"
+                    max="50"
+                    value={numQuestionsAI}
+                    onChange={(e) =>
+                      setNumQuestionsAI(parseInt(e.target.value))
+                    }
+                  />
+                </Card>
+              </>
+            )}
 
             <div className="flex gap-4">
               <Button variant="outline" onClick={handleBack} className="flex-1">
@@ -371,7 +489,7 @@ const CreateQuiz = () => {
               </Button>
               <Button
                 onClick={handleGenerateWithAI}
-                disabled={!file || isUploading}
+                disabled={!file || isUploading || !extractedData}
                 className="flex-1"
               >
                 {isUploading ? (
@@ -380,7 +498,7 @@ const CreateQuiz = () => {
                     Generating...
                   </>
                 ) : (
-                  "Generate with AI"
+                  "Generate Questions from Content"
                 )}
               </Button>
             </div>

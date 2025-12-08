@@ -1,26 +1,10 @@
 import { useState } from "react";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import { GraduationCap, Mail, Lock, Building2, BookOpen } from "lucide-react";
-import { useToast } from "../hooks/use-toast";
+
+// Note: This component currently uses inline UI components
+// The referenced ui/ and hooks/ paths were not found in the project
 
 export function TeacherSignup({ onClose }) {
-  const { toast } = useToast();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -34,19 +18,11 @@ export function TeacherSignup({ onClose }) {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
-      toast({
-        title: "Password mismatch",
-        description: "Passwords do not match. Please try again.",
-        variant: "destructive",
-      });
+      alert("Passwords do not match");
       return;
     }
 
-    toast({
-      title: "Sign up successful!",
-      description: "Welcome to QuizMaster AI, Teacher!",
-    });
-
+    alert("Sign up successful!");
     console.log("Teacher signup data:", formData);
     onClose();
   };

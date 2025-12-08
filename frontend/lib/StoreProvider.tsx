@@ -11,5 +11,9 @@ export default function StoreProvider({
 }) {
     const storeRef = useRef(store);
 
-    return <Provider store={storeRef.current}>{children}</Provider>;
+    return (
+        <Provider store={storeRef.current}>
+            {children}
+        </Provider>
+    );
 }

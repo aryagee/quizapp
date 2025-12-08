@@ -10,6 +10,7 @@ import {
   Loader,
   Copy,
   Check,
+  LogOut,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -133,7 +134,12 @@ const StudentDashboard = () => {
   };
 
   const getQuizzesByClass = (classId) => {
-    return allQuizzes.filter((quiz) => quiz.classId === classId);
+    return allQuizzes.filter((quiz) => {
+      // Handle both string IDs and object IDs
+      const quizClassId =
+        typeof quiz.classId === "string" ? quiz.classId : quiz.classId?._id;
+      return quizClassId === classId;
+    });
   };
 
   const calculateTimeLeft = (startTime) => {
@@ -176,6 +182,14 @@ const StudentDashboard = () => {
     router.push(`/student/quiz-attempt/${quizId}`);
   };
 
+  const handleLogout = () => {
+    // Remove auth token from localStorage
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    // Redirect to login page
+    router.push("/auth/student-signin");
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
       {/* Header */}
@@ -188,13 +202,24 @@ const StudentDashboard = () => {
               </h1>
               <p className="text-sm text-slate-500">View and attempt quizzes</p>
             </div>
-            <Button
-              onClick={() => setShowJoinModal(true)}
-              className="flex items-center"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Join Class
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                onClick={() => setShowJoinModal(true)}
+                className="flex items-center"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Join Class
+              </Button>
+              <Button
+                onClick={handleLogout}
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 flex items-center justify-center"
+                title="Logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>
