@@ -45,6 +45,9 @@ exports.protect = async (req, res, next) => {
       });
     }
 
+    console.log(
+      `[AUTH] User authenticated - ID: ${req.user._id}, Role: ${req.user.role}, Email: ${req.user.email}`
+    );
     next();
   } catch (error) {
     console.error("Authentication middleware error:", error);
@@ -57,8 +60,30 @@ exports.protect = async (req, res, next) => {
 
 exports.restrictTo = (...roles) => {
   return (req, res, next) => {
+    if (!req.user) {
+      console.warn(`[AUTH] Access denied - No user object in request`);
+      return res.status(401).json({
+        success: false,
+        message: "Not authenticated. Please log in first.",
+      });
+    }
+
+    console.log(
+      `[AUTH] Checking role - User role: "${
+        req.user.role
+      }", Required roles: [${roles.join(", ")}]`
+    );
+
     if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ message: "Access denied" });
+      console.warn(
+        `[AUTH] Access denied - Role mismatch. User: ${req.user._id}, Role: ${req.user.role}`
+      );
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. This action requires one of: ${roles.join(
+          ", "
+        )}`,
+      });
     }
     next();
   };

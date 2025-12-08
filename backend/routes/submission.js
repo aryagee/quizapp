@@ -22,5 +22,16 @@ router.get(
   restrictTo("student"),
   submissionController.getMySubmissions
 );
+router.get(
+  "/check/:quizId",
+  protect,
+  restrictTo("student"),
+  submissionController.checkQuizSubmission
+);
+router.post(
+  "/pdf/:submissionId",
+  protect,
+  submissionController.generateAndSendPDF
+);
 
 module.exports = router;

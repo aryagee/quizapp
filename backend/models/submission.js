@@ -6,6 +6,10 @@ const answerSchema = new mongoose.Schema({
     required: true,
   },
   selectedOption: Number, // Index of selected option
+  correctOption: Number,
+  isCorrect: Boolean,
+  marks: Number,
+  earnedMarks: Number,
 });
 
 const submissionSchema = new mongoose.Schema({
@@ -38,6 +42,8 @@ const submissionSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  detailedFeedback: [mongoose.Schema.Types.Mixed],
+  aiAnalysis: mongoose.Schema.Types.Mixed,
 });
 
 module.exports = mongoose.model("Submission", submissionSchema);

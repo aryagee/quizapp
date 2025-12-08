@@ -10,6 +10,7 @@ import {
   Calendar,
   AlertCircle,
   Loader,
+  LogOut,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useGetClassesQuery } from "@/lib/features/api/classApiSlice";
@@ -81,6 +82,14 @@ const TeacherDashboard = () => {
     router.push(`/teacher/manage-class/${classId}`);
   };
 
+  const handleLogout = () => {
+    // Remove auth token from localStorage
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    // Redirect to login page
+    router.push("/auth/teacher-signin");
+  };
+
   const totalStudents = classes.reduce(
     (acc, cls) => acc + (cls.students?.length || 0),
     0
@@ -103,13 +112,24 @@ const TeacherDashboard = () => {
               </div>
             </div>
 
-            <Button
-              onClick={handleCreateClass}
-              className="w-full md:w-auto flex items-center justify-center"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Classroom
-            </Button>
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              <Button
+                onClick={handleCreateClass}
+                className="flex-1 md:flex-none flex items-center justify-center"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create Classroom
+              </Button>
+              <Button
+                onClick={handleLogout}
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 flex items-center justify-center"
+                title="Logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>
