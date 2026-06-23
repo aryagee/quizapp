@@ -13,16 +13,22 @@ import { useRouter } from "next/navigation";
 
 // --- UI Components (Mocking shadcn/ui for single-file portability) ---
 
+type ButtonVariant = "primary" | "secondary" | "ghost" | "outline" | "link";
+
+type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+};
+
 const Button = ({
   children,
   className = "",
   variant = "primary",
   onClick,
   ...props
-}) => {
+}: ButtonProps) => {
   const baseStyles =
     "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
-  const variants = {
+  const variants: Record<ButtonVariant, string> = {
     primary:
       "bg-teal-500 text-white hover:bg-teal-600 focus:ring-teal-500 shadow-lg shadow-teal-500/30",
     secondary:
@@ -47,7 +53,9 @@ const Button = ({
   );
 };
 
-const Card = ({ children, className = "", onClick }) => (
+type CardProps = React.HTMLAttributes<HTMLDivElement>;
+
+const Card = ({ children, className = "", onClick }: CardProps) => (
   <div onClick={onClick} className={`rounded-3xl bg-white ${className}`}>
     {children}
   </div>
@@ -57,7 +65,14 @@ const Card = ({ children, className = "", onClick }) => (
 
 
 
-const Modal = ({ isOpen, onClose, title, children }) => {
+type ModalProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+};
+
+const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -77,7 +92,13 @@ const Modal = ({ isOpen, onClose, title, children }) => {
 
 
 
-const SignupForm = ({ role, onClose }) => (
+type SignupFormProps = {
+  role: "teacher" | "student";
+  onClose: () => void;
+  onSignIn: () => void;
+};
+
+const SignupForm = ({ role, onClose, onSignIn }: SignupFormProps) => (
   <div className="space-y-4">
     <div>
       <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -112,7 +133,7 @@ const SignupForm = ({ role, onClose }) => (
     </Button>
     <p className="text-center text-sm text-slate-500">
       Already have an account?{" "}
-      <button onClick={SwitchtoSignIn} className="text-teal-600 font-medium hover:underline">
+      <button onClick={onSignIn} className="text-teal-600 font-medium hover:underline">
         Sign in
       </button>
     </p>
@@ -122,7 +143,6 @@ const SignupForm = ({ role, onClose }) => (
 // --- Main Application Component ---
 
 const Index = () => {
-  const [userRole, setUserRole] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showTeacherSignup, setShowTeacherSignup] = useState(false);
   const [showStudentSignup, setShowStudentSignup] = useState(false);
@@ -181,7 +201,7 @@ const Index = () => {
 
             {/* Desktop Auth Buttons */}
             <div className="hidden md:flex items-center gap-4">
-              <Button onClick={onclose} className="rounded-full">
+              <Button className="rounded-full">
                 <a href="#maincard">Get Started</a>
               </Button>
             </div>
@@ -242,9 +262,9 @@ const Index = () => {
       >
         <SignupForm
           role="teacher"
+          onSignIn={SwitchtoSignIn}
           onClose={() => {
             setShowTeacherSignup(false);
-            setUserRole("teacher");
           }}
         />
       </Modal>
@@ -256,9 +276,9 @@ const Index = () => {
       >
         <SignupForm
           role="student"
+          onSignIn={SwitchtoSignIn}
           onClose={() => {
             setShowStudentSignup(false);
-            setUserRole("student");
           }}
         />
       </Modal>
