@@ -1,6 +1,10 @@
 // API Base URL
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const normalizedApiUrl = rawApiUrl.replace(/\/+$/, "");
+
+export const API_BASE_URL = normalizedApiUrl.endsWith("/api")
+  ? normalizedApiUrl
+  : `${normalizedApiUrl}/api`;
 
 // User Roles
 export const USER_ROLES = {
